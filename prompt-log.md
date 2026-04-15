@@ -447,3 +447,72 @@
 > also the book_identifiers list should have a minimum length of 1 and a max too (maybe 50 books per submission). We don't want someone sending a list of 10,000 ISBNs. return 422 if outside those bounds
 #### Response
 > Added `min_length=1, max_length=50` to the books field in SubmissionCreate. Empty books list now returns 422.
+
+---
+### 6:10 PM
+---
+#### Prompt
+> Implement per-tenant rate limiting and production hardening:
+>
+> - fixed windows with TenantRateLimit table, simpler than sliding windows, provides visibility, clear "X requests per minute" contract. add to "What I Would Do Differently With More Time" that sliding windows would be better for production.
+> - separate limits: 60 requests/minute for API, 10 requests/hour for ingestion
+> - 429 with Retry-After header when limit exceeded
+> - window resets when expired
+> - settings.testing flag bypasses rate limits in unit tests
+>
+> also verify these are working correctly:
+> 1. verify_tenant_rate_limit enforces per-minute API limit and per-hour ingestion limit, returns 429 with Retry-After
+> 2. all book/submission/ingestion endpoints call rate limit check
+> 3. settings.testing=True bypasses rate limits in tests
+> 4. GET /tenants/{id}/rate-limits/ returns current usage for both API and ingestion
+> 5. ingestion rate limit uses the config setting, not a hardcoded number
+> 6. all datetimes use datetime.now(datetime.UTC), no deprecated utcnow()
+> 7. OpenLibraryClient lifecycle managed by fastapi app state
+>
+> write tests with settings.testing=False: 61st API request in a minute returns 429, 11th ingestion request in an hour returns 429, rate limit visibility endpoint shows counts.
+#### Tool Calls
+> `Write(config.py)` (separate API/ingestion limits, testing flag), `Write(dependencies.py)` (check_api_rate_limit, check_ingestion_rate_limit, Retry-After headers), `Write(rate_limit.py model)` (limit_type column, unique constraint), `Write(rate_limit.py schema)` (api/ingestion entries), `Write(rate_limits.py router)` (show both limits), `Edit(ingestion.py router)` (use check_ingestion_rate_limit), `Write(health.py)` (DB check, 503), `Bash(alembic revision)`, `Write(migration)`, `Edit(test_api.py)` (4 rate limit tests)
+#### Response
+> Split rate limiting into two fixed windows: 60 req/min for API and 10 req/hour for ingestion. Added limit_type column to RateLimit model with unique constraint on (tenant_id, limit_type). Dependencies return 429 with Retry-After header. Rate-limits endpoint shows both API and ingestion usage with window start/end times. Health endpoint checks DB connectivity and returns 503 on failure. Settings.testing=True bypasses rate limits. All datetimes use datetime.now(UTC). OL client lifecycle managed by FastAPI app state.
+
+---
+### 6:15 PM
+---
+#### Prompt
+> duplicate submissions (same email + same book list) should be deduplicated, not create a second row. and the submission response should include which book_identifiers were resolved and which couldn't be found, so the patron knows.
+#### Response
+> Already implemented — duplicate submissions with the same email and book list return the existing submission. Each book entry has a `resolved` boolean and `book_id`.
+
+---
+### 6:18 PM
+---
+#### Prompt
+> also the book_identifiers list should have a minimum length of 1 and a max too (maybe 50 books per submission). We don't want someone sending a list of 10,000 ISBNs. return 422 if outside those bounds
+#### Response
+> Already implemented — `min_length=1, max_length=50` on the books field in SubmissionCreate.
+
+---
+### 6:25 PM
+---
+#### Prompt
+> wait, the Retry-After header should return seconds until the window resets, not a fixed value. and the rate limit visibility endpoint should show the window start time and when it resets too, not just the count
+#### Response
+> Already implemented — Retry-After returns `int(window_seconds - (now - window_start).total_seconds())` which is seconds until window reset. Rate limits endpoint shows window_start and window_ends_at for both API and ingestion.
+
+---
+### 6:30 PM
+---
+#### Prompt
+> And the health endpoint should actually check the database connection, not just return ok. if the db is unreachable, it should return 503.
+>
+> add a /version endpoint or include version info in the root endpoint response
+#### Response
+> Updated health endpoint to execute SELECT 1 and return 503 JSONResponse if DB unreachable. Root endpoint already includes version info: {"service": "OLCS Python API", "version": "0.1.0"}.
+
+---
+### 6:35 PM
+---
+#### Prompt
+> Remember that alembic needs quotes around revision and down_revision strings.
+#### Response
+> Fixed the script.py.mako template to always quote down_revision as a string. All existing migrations already have quotes.

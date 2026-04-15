@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class BookIdentifier(BaseModel):
@@ -9,9 +9,9 @@ class BookIdentifier(BaseModel):
 
 
 class SubmissionCreate(BaseModel):
-    email: str = Field(max_length=255)
+    email: EmailStr
     name: str = Field(max_length=255)
-    books: list[BookIdentifier]
+    books: list[BookIdentifier] = Field(min_length=1, max_length=50)
 
 
 class SubmissionBookRead(BaseModel):

@@ -6,9 +6,10 @@ from olcs.config import settings
 
 def hash_email(email: str) -> str:
     """HMAC-SHA256 hash of an email address. Deterministic for dedup."""
+    normalized = email.strip().lower()
     return hmac.new(
         settings.hmac_secret_key.encode(),
-        email.lower().encode(),
+        normalized.encode(),
         hashlib.sha256,
     ).hexdigest()
 

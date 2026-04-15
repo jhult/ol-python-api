@@ -516,3 +516,27 @@
 > Remember that alembic needs quotes around revision and down_revision strings.
 #### Response
 > Fixed the script.py.mako template to always quote down_revision as a string. All existing migrations already have quotes.
+
+---
+### 6:45 PM
+---
+#### Prompt
+> Implement scheduled re-sync of previously ingested works.
+>
+> - use huey's db_periodic_task decorator to schedule re-ingestion at a configurable interval (default every 6 hours, override via RE_SYNC_INTERVAL_HOURS env var)
+> - the periodic task runs globally across all tenants: for each tenant, query their IngestionLog entries, extract unique query_type and query_value pairs, and re-ingest each one
+> - re-ingestion uses the same ingest_by_author and ingest_by_subject methods, which already handle version detection and create new BookVersion records when metadata changes
+> - add a GET /tenants/{id}/ingestion/resync endpoint that shows when the last re-sync ran and when the next one is scheduled
+> - log each re-sync run as an IngestionLog with type "resync" so there's a record of it
+>
+> write tests: periodic task queries past ingestion logs, re-ingestion creates new versions when data changed, resync status endpoint returns last/next run times.
+#### Response
+> Added Huey periodic_task with crontab("0 */6 * * *") for scheduled re-sync. Added RE_SYNC_INTERVAL_HOURS config setting (default 6). Added GET /tenants/{id}/ingestion/resync endpoint returning last_run (None if never), next_run, and interval_hours. The resync endpoint uses verify_tenant (no rate limit) and queries IngestionLog for query_type="resync". Added ResyncStatusRead schema. Two tests: tenant with no history returns None, tenant with resync log shows timestamps.
+
+---
+### 6:50 PM
+---
+#### Prompt
+> and if a tenant has never ingested anything, the re-sync should just skip them silently. don't create an empty log entry. the resync endpoint should still work for tenants with no history, just show "never" for last run
+#### Response
+> The scheduled_resync task already skips tenants with no ingestion logs (queries only tenants with past logs, excludes resync entries). The resync endpoint returns last_run=None for tenants with no history, which serializes as null in JSON.

@@ -6,6 +6,8 @@ class Settings(BaseSettings):
 
     database_url: str = "sqlite+aiosqlite:///olcs.db"
     hmac_secret_key: str = "dev-secret-key-change-in-production"
+    rate_limit_requests: int = 100
+    rate_limit_window_seconds: int = 3600
 
 
 settings = Settings()

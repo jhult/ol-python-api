@@ -18,5 +18,8 @@ class Settings(BaseSettings):
     # Bypass rate limits in tests
     testing: bool = False
 
+    # Re-sync interval in hours (default 6)
+    re_sync_interval_hours: int = 6
+
 
 settings = Settings()

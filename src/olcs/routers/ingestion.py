@@ -1,12 +1,15 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from olcs.config import settings
 from olcs.dependencies import PaginationParams, check_ingestion_rate_limit, get_db, verify_tenant
 from olcs.ingestion import IngestionService
-from olcs.state import get_ol_client
 from olcs.models import IngestionJob, IngestionLog, Tenant
-from olcs.schemas import IngestionJobCreate, IngestionJobRead, IngestionLogRead
+from olcs.schemas import IngestionJobCreate, IngestionJobRead, IngestionLogRead, ResyncStatusRead
+from olcs.state import get_ol_client
 from olcs.tasks import enqueue_ingestion
 
 router = APIRouter(prefix="/tenants/{tenant_id}/ingestion", tags=["ingestion"])
@@ -79,3 +82,37 @@ async def list_logs(
         .limit(pagination.limit)
     )
     return result.scalars().all()
+
+
+@router.get("/resync", response_model=ResyncStatusRead)
+async def resync_status(
+    tenant: Tenant = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
+):
+    """Show when the last re-sync ran and when the next one is scheduled.
+
+    Returns 'never' (None) for last_run if this tenant has never been re-synced.
+    """
+    result = await db.execute(
+        select(IngestionLog)
+        .where(IngestionLog.tenant_id == tenant.id, IngestionLog.query_type == "resync")
+        .order_by(IngestionLog.created_at.desc())
+        .limit(1)
+    )
+    last_resync = result.scalar_one_or_none()
+
+    last_run = None
+    if last_resync:
+        last_run = last_resync.created_at
+        if last_run.tzinfo is None:
+            last_run = last_run.replace(tzinfo=UTC)
+
+    next_run = None
+    if last_run:
+        next_run = last_run + timedelta(hours=settings.re_sync_interval_hours)
+
+    return ResyncStatusRead(
+        last_run=last_run,
+        next_run=next_run,
+        interval_hours=settings.re_sync_interval_hours,
+    )

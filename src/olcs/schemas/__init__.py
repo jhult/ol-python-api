@@ -11,7 +11,7 @@ from olcs.schemas.book import (
     VersionDiffRead,
     VersionDiffResponse,
 )
-from olcs.schemas.ingestion import IngestionJobCreate, IngestionJobRead, IngestionLogRead
+from olcs.schemas.ingestion import IngestionJobCreate, IngestionJobRead, IngestionLogRead, ResyncStatusRead
 from olcs.schemas.rate_limit import RateLimitRead
 from olcs.schemas.submission import (
     BookIdentifier,
@@ -36,6 +36,7 @@ __all__ = [
     "IngestionJobCreate",
     "IngestionJobRead",
     "IngestionLogRead",
+    "ResyncStatusRead",
     "RateLimitRead",
     "SubmissionBookRead",
     "SubmissionCreate",

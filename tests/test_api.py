@@ -170,6 +170,41 @@ class TestIngestionAPI:
         response = await client.get(f"/tenants/{tenant.slug}/ingestion/logs")
         assert response.status_code == 200
 
+    @pytest.mark.asyncio
+    async def test_resync_status_no_history(self, client, tenant):
+        """Tenant with no resync history returns None for last_run."""
+        response = await client.get(f"/tenants/{tenant.slug}/ingestion/resync")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["last_run"] is None
+        assert data["next_run"] is None
+        assert data["interval_hours"] == 6
+
+    @pytest.mark.asyncio
+    async def test_resync_status_with_history(self, client, tenant, db):
+        """Tenant with a resync log entry shows last_run and next_run."""
+        from olcs.models import IngestionLog
+
+        log = IngestionLog(
+            tenant_id=tenant.id,
+            query_type="resync",
+            query_value="all",
+            books_fetched=10,
+            books_added=0,
+            books_updated=3,
+            books_unchanged=7,
+            books_failed=0,
+        )
+        db.add(log)
+        await db.commit()
+
+        response = await client.get(f"/tenants/{tenant.slug}/ingestion/resync")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["last_run"] is not None
+        assert data["next_run"] is not None
+        assert data["interval_hours"] == 6
+
 
 class TestSubmissionAPI:
     @pytest.mark.asyncio

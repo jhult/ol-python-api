@@ -43,3 +43,9 @@ class IngestionLogRead(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class ResyncStatusRead(BaseModel):
+    last_run: datetime | None = None
+    next_run: datetime | None = None
+    interval_hours: int

@@ -5,10 +5,8 @@ from olcs.open_library import OpenLibraryClient
 _ol_client: OpenLibraryClient | None = None
 
 
-def get_ol_client() -> OpenLibraryClient:
-    """Get the shared OpenLibrary client instance."""
-    if _ol_client is None:
-        raise RuntimeError("OpenLibrary client not initialized. App may not have started.")
+def get_ol_client() -> OpenLibraryClient | None:
+    """Get the shared OpenLibrary client instance, or None if not initialized."""
     return _ol_client
 
 

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from olcs.dependencies import PaginationParams, get_db
+from olcs.dependencies import PaginationParams, SLUG_PATTERN, get_db
 from olcs.models import Tenant
 from olcs.schemas import TenantCreate, TenantRead
 
@@ -40,6 +40,11 @@ async def get_tenant(
     tenant_id: str,
     db: AsyncSession = Depends(get_db),
 ):
+    if not SLUG_PATTERN.match(tenant_id):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Tenant ID must be lowercase alphanumeric with hyphens",
+        )
     result = await db.execute(select(Tenant).where(Tenant.slug == tenant_id))
     tenant = result.scalar_one_or_none()
     if not tenant:

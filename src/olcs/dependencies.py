@@ -1,5 +1,5 @@
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, Path, Query, status
 from sqlalchemy import select
@@ -33,6 +33,13 @@ async def verify_tenant(
     return tenant
 
 
+def _make_aware(dt: datetime) -> datetime:
+    """Ensure a datetime is timezone-aware (assume UTC if naive)."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt
+
+
 async def check_rate_limit(
     tenant: Tenant = Depends(verify_tenant),
     db: AsyncSession = Depends(get_db),
@@ -49,7 +56,8 @@ async def check_rate_limit(
         await db.refresh(rate_limit)
         return tenant
 
-    if (now - rate_limit.window_start).total_seconds() >= window_seconds:
+    window_start = _make_aware(rate_limit.window_start)
+    if (now - window_start).total_seconds() >= window_seconds:
         rate_limit.request_count = 1
         rate_limit.window_start = now
     else:

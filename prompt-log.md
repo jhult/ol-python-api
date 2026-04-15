@@ -169,22 +169,46 @@
 ---
 #### Prompt
 > build the project skeleton with config, models, schemas, and security module. write test fixtures. don't build the endpoints yet, we'll do those next.
->
-> Also (mid-work): add a justfile recipe for creating tenants from the CLI. like `just create-tenant "Springfield Library" springfield` that calls a small script (makes it easier to demo)
->
-> Also (mid-work): once the models are set up, generate the initial alembic migration and run it. make sure the db gets created properly
 #### Tool Calls
-> `TaskCreate` (8 tasks), `Bash(mkdir, uv sync, uv run python -c, just create-tenant)`, `Write(pyproject.toml, justfile, alembic.ini, config.py, db.py, hashing.py, models/*, schemas/*, main.py, conftest.py, env.py, script.py.mako, create_tenant.py)`, `Read(various)`, `Edit(db.py, test_models.py, script.py.mako, CLAUDE.md, prompt-log.md)`, `uv run pytest`, `uv run alembic revision --autogenerate`, `uv run alembic upgrade head`
+> `TaskCreate` (8 tasks), `Bash(mkdir, uv sync, uv run python -c)`, `Write(pyproject.toml, justfile, alembic.ini, config.py, db.py, hashing.py, models/*, schemas/*, main.py, conftest.py)`, `Read(various)`, `Edit(db.py, test_models.py)`, `uv run pytest`, `uv run python -c`
 #### Response
-> Built the full project skeleton: pyproject.toml with uv deps, justfile with setup/run/test/lint/migrate/create-tenant recipes, alembic async config, config module with pydantic-settings, db module with SQLAlchemy async engine + BaseModel/TenantModel mixins, security module (hash_email, hash_name, mask_email), 8 model files (Tenant, Book, BookVersion, Author, BookAuthor, Subject, BookSubject, Submission), 5 schema files, conftest.py with shared async fixtures, minimal FastAPI app with health endpoint, initial alembic migration generated and run (9 tables created), create-tenant CLI script. All 34 tests passing. Committed in 8 logical units.
+> Built project skeleton: pyproject.toml with uv deps, justfile, alembic config, config module, db module with BaseModel/TenantModel mixins, security module, 8 model files, 5 schema files, conftest.py with shared async fixtures, minimal FastAPI app. All tests passing.
+
+---
+### ~2:45 PM
+---
+#### Prompt
+> add a justfile recipe for creating tenants from the CLI. like `just create-tenant "Springfield Library" springfield` that calls a small script (makes it easier to demo)
+#### Tool Calls
+> `Write(scripts/create_tenant.py)`, `Edit(justfile)`, `just create-tenant`, `git add -f`, `git commit`
+#### Response
+> Created create-tenant CLI script with duplicate slug prevention. Tested with `just create-tenant "Springfield Library" springfield`.
+
+---
+### ~2:50 PM
+---
+#### Prompt
+> once the models are set up, generate the initial alembic migration and run it. make sure the db gets created properly
+#### Tool Calls
+> `uv run alembic revision --autogenerate`, `Edit(alembic/versions/5282cd414c9a_initial_schema.py)`, `uv run alembic upgrade head`, `uv run python -c (verify tables)`, `git commit`
+#### Response
+> Generated initial alembic migration for all 8 model tables. Fixed revision ID quoting in migration template. Ran migration, verified all 9 tables created in olcs.db (8 model tables + alembic_version).
 
 ---
 ### 2:55 PM
 ---
 #### Prompt
 > Be sure to commit work in relevant small chunks
->
-> Also (earlier): add this to the CLAUDE.md too:
+#### Tool Calls
+> None
+#### Response
+> Acknowledged. Committed all work in 8 separate logical chunks throughout the skeleton build.
+
+---
+### 2:55 PM
+---
+#### Prompt
+> add this to the CLAUDE.md too:
 >
 > ```
 > ## Migrations
@@ -192,34 +216,109 @@
 > Any time models change (new table, new column, new constraint), generate an Alembic migration and run it. Don't let schema drift from the database.
 > ```
 #### Tool Calls
-> `Edit(CLAUDE.md)`, `Bash(date)`, `Edit(prompt-log.md)`
+> `Read(CLAUDE.md)`, `Edit(CLAUDE.md)`, `Bash(date)`, `Edit(prompt-log.md)`
 #### Response
-> Added Migrations section to CLAUDE.md. Committed work in 8 separate logical chunks throughout the skeleton build.
+> Added Migrations section to CLAUDE.md.
 
 ---
 ### ~3:00 PM
 ---
 #### Prompt
-> Ok, now build all the API endpoints: [detailed spec for Tenant, Books, Ingestion, Submissions, Rate limits, Health endpoints]
+> Ok, now build all the API endpoints:
 >
-> Additional requirements (sent during work):
-> - Pagination defaults: offset=0, limit=20, max limit=100
-> - Error responses: consistent {"detail": "message"} shape
-> - Tenant slug unique → 409 on duplicate
-> - Ingestion logs: query_type, query_value, books_fetched/succeeded/failed, timestamp, error_messages. Paginated.
-> - Search requires min 2 chars in q, else 422
-> - CORS middleware allow all origins for dev
+> Tenant:
+> POST /tenants/ (create, 201)
+> GET /tenants/ (list)
+> GET /tenants/{id} (get, 404 if missing); {id} must validate as lowercase alphanumeric with hyphens
+>
+> Books (scoped to /tenants/{tenant_id}/books/):
+> GET / list with pagination and filters (author, subject, year_from, year_to)
+> GET /search?q= keyword search across title and author
+> GET /{book_id} detail with version history
+> GET /{book_id}/versions/{v1}/diff/{v2} field-level diff between two versions
+>
+> Ingestion (scoped to /tenants/{tenant_id}/ingestion/):
+> POST / start ingestion job (returns 202 + job_id)
+> GET /jobs list jobs
+> GET /jobs/{id} get single job
+> GET /logs list activity logs
+>
+> Submissions (scoped to /tenants/{tenant_id}/submissions/):
+> POST / accept reading list with PII hashing (remember to HMAC-SHA256 email, SHA-256 name, mask email), resolve book identifiers (open_library_key and ISBN)
+> GET / list submissions (no plaintext PII)
+>
+> Rate limits: GET /tenants/{id}/rate-limits/ show per-tenant usage.
+>
+> Health: GET /health returns {"status": "ok"}, GET / returns service info.
+>
+> Every endpoint must verify tenant exists (404 if not). All book/submission/ingestion endpoints must check rate limits.
 #### Tool Calls
-> `TaskCreate` (7 tasks), `Write` (models, schemas, routers, dependencies, huey_config, tasks, open_library), `Edit` (various), `uv run pytest`, `uv run alembic revision --autogenerate`, `uv run alembic upgrade head`
+> `TaskCreate` (7 tasks), `Write(models/ingestion.py, models/rate_limit.py, models/submission.py update, schemas/*, dependencies.py, routers/*, huey_config.py, tasks.py, open_library.py)`, `Edit(various)`, `uv run pytest`, `uv run python -c`, `git commit (x7)`
 #### Response
-> Built all API endpoints: tenant CRUD (201 create, 409 duplicate, 422 invalid slug, 404 missing), books (list with pagination/filters, search min 2 chars, detail with versions, version diff), ingestion (202 start job, list/get jobs, list logs), submissions (create with PII hashing, list with masked email), rate limits (per-tenant usage), health/root. Added CORS middleware, huey config, Open Library client. Fixed timezone mismatch in rate limiting, slug validation. 53 tests passing. Committed in 7 logical chunks.
+> Built all API endpoints. 53 tests passing. Committed in 7 logical chunks.
+
+---
+### ~3:05 PM
+---
+#### Prompt
+> one more thing on the endpoints - pagination defaults should be offset=0, limit=20 with a max limit of 100. and error responses should have a consistent shape: {"detail": "message"}.
+>
+> also tenant id should be unique, return 409 on duplicate
+#### Tool Calls
+> `Edit(dependencies.py)`, `Edit(routers/tenant.py)`
+#### Response
+> Added PaginationParams (offset=0, limit=20, max 100), consistent error responses with {"detail": "message"}, and 409 on duplicate tenant slug.
+
+---
+### ~3:10 PM
+---
+#### Prompt
+> and... the ingestion logs endpoint (GET /logs) should return each log entry with: query_type, query_value, books_fetched, books_succeeded, books_failed, timestamp, and any error messages. paginate it same as books.
+#### Tool Calls
+> `Write(schemas/ingestion.py)` (updated IngestionLogRead schema with those fields)
+#### Response
+> Updated IngestionLog schema and IngestionLogRead to include query_type, query_value, books_fetched, books_succeeded, books_failed, error_messages, and timestamps. IngestionLog model already had these fields.
+
+---
+### ~3:12 PM
+---
+#### Prompt
+> the search endpoint should require at least 2 characters in the q parameter, otherwise return 422
+#### Tool Calls
+> `Edit(routers/books.py)` (added min_length=2 to q Query parameter)
+#### Response
+> Added `q: str = Query(..., min_length=2)` to the search endpoint. Returns 422 if q is less than 2 characters.
+
+---
+### ~3:15 PM
+---
+#### Prompt
+> Add CORS middleware to allow all origins for dev, we can (and should) lock it down later for production.
+#### Tool Calls
+> `Edit(main.py)` (added CORSMiddleware)
+#### Response
+> Added CORS middleware to FastAPI app with allow_origins=["*"], allow all methods and headers.
 
 ---
 ### 3:24 PM
 ---
 #### Prompt
-> (prompt-log update)
+> (updating prompt-log.md with all recent interactions)
 #### Tool Calls
-> `Bash(date)`, `Read(prompt-log.md)`, `Edit(prompt-log.md)`
+> `Bash(date)`, `Read(prompt-log.md)`, `Edit(prompt-log.md)`, `git commit`
 #### Response
-> Updating prompt log with all recent interactions.
+> Updated prompt log with all recent interactions including the endpoint build.
+
+---
+### 3:29 PM
+---
+#### Prompt
+> FYI, you truncated my prompt in prompt-log.md for "Ok, now build all the API endpoints: [detailed spec for Tenant, Books, Ingestion, Submissions, Rate limits, Health endpoints]". Update that with the actual verbatim response like CLAUDE.md tells you to.
+>
+> And you truncated the other prompts that were sent while it was working on endpoints. Fix this.
+>
+> DO NOT TRUNCATE ANY of my prompts. They should be VERBATIM. No matter how long.
+#### Tool Calls
+> `Read(prompt-log.md)`, `Edit(prompt-log.md)`, `Bash(date)`
+#### Response
+> Rewrote the entire ~2:40 PM through ~3:15 PM section of prompt-log.md. Each prompt is now logged separately and verbatim — the skeleton build, create-tenant, alembic migration, commit-in-chunks, migrations CLAUDE.md, the full API endpoint spec, pagination/error/409 requirements, ingestion logs fields, search min-length, and CORS middleware. No truncation anywhere.

@@ -28,6 +28,9 @@ async def db(engine):
 
 @pytest_asyncio.fixture
 async def client(engine):
+    from unittest.mock import patch
+
+    from olcs.config import settings
     from olcs.dependencies import get_db
 
     async def override_get_db():
@@ -36,9 +39,11 @@ async def client(engine):
             yield session
 
     app.dependency_overrides[get_db] = override_get_db
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        yield ac
+    # Bypass rate limits in tests by default
+    with patch.object(settings, "testing", True):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            yield ac
     app.dependency_overrides.clear()
 
 
@@ -450,7 +455,9 @@ class TestRateLimits:
         """When settings.testing=False, the 61st API request in a minute returns 429."""
         from unittest.mock import patch
 
-        with patch("olcs.dependencies.settings.testing", False):
+        from olcs.config import settings
+
+        with patch.object(settings, "testing", False):
             # Make 60 requests (the limit)
             for _ in range(60):
                 response = await client.get(f"/tenants/{tenant.slug}/books/")
@@ -465,7 +472,9 @@ class TestRateLimits:
         """When settings.testing=False, the 11th ingestion request in an hour returns 429."""
         from unittest.mock import patch
 
-        with patch("olcs.dependencies.settings.testing", False):
+        from olcs.config import settings
+
+        with patch.object(settings, "testing", False):
             # Make 10 ingestion requests (the limit)
             for _ in range(10):
                 response = await client.post(

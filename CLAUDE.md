@@ -16,7 +16,7 @@ Test error scenarios should also hit the live API. Use a very short timeout (0.0
 
 ## Prompt Log
 
-Log EVERY single prompt, tool call, and AI response to `prompt-log.md` in the repo root. Format:
+Log EVERY single prompt, tool call, and AI response to `prompt-log.md` in the repo root — including prompts that are interrupted, stopped, or don't produce code changes. No exceptions. Format:
 
 ```
 ---

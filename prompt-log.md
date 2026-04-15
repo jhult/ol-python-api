@@ -83,3 +83,57 @@
 > `Read(CLAUDE.md)`, `Edit(CLAUDE.md)`, `Bash(date)`, `Read(prompt-log.md)`, `Edit(prompt-log.md)`
 #### Response
 > Added Testing section to CLAUDE.md with TDD rules, live API testing requirements, and error scenario guidance.
+
+---
+### ~2:05 PM
+---
+#### Prompt
+> using SQLite, should I use a shared schema or isolated schemas per tenant? this is a multi-tenant service that needs to list books per tenant and prevent cross-tenant data leaks . But also needing to keep deployment simple.
+#### Tool Calls
+> None
+#### Response
+> Recommended isolated schemas (one .db file per tenant) — physical isolation = zero cross-tenant leak risk, natural fit for SQLite's file-based model. Shared schema relies entirely on application code (no row-level security in SQLite), one missing WHERE clause = data leak.
+
+---
+### ~2:15 PM
+---
+#### Prompt
+> I'm building a multi-tenant library catalog service in Python. This will injest books from Open Library (https://openlibrary.org/), and provide an API for search/browsing/reading lists. Every endpoint MUST be scoped to a tenant; absolutely **no cross-tenant data leaks**.
+>
+> my decisions:
+> - FastAPI + SQLAlchemy 2.0 async + sqlite (aiosqlite), no external deps, single command startup
+> - multi-tenancy via URL prefix /tenants/{tenant_id}/..., explicit, can't accidentally cross tenant boundaries
+> - shared schema with `tenant_id` FK on every table, simpler than isolated schemas (difficult with async SQLAlchemy and huey)
+> - UUIDs as string PKs (to avoid enumeration security issue)
+> - per-tenant rate limiting with fixed windows + visibility endpoint
+> - pydantic v2 schemas separate from sqlalchemy models
+> - use pytest + pytest-asyncio, httpx, and alembic (migrations)
+> - authors and subjects in separate join tables (BookAuthor, BookSubject), enables proper filtering not substring hacks
+> - huey (SQLite backend) for background ingestion, persistent job queue, no Redis, jobs survive restarts
+> - all datetimes timezone-aware UTC (datetime.now(datetime.UTC), NOT utcnow())
+> - version management: new BookVersion on re-ingestion, never overwrite
+> - all DB and HTTP ops async
+#### Tool Calls
+> `Skill(superpowers:writing-plans)`, `Agent(explore project state)`, `Write(memory/project_architecture.md)`, `Edit(memory/MEMORY.md)`
+#### Response
+> Invoked writing-plans skill, explored project (blank slate — only CLAUDE.md/.gitignore/prompt-log.md), saved architecture decisions to project memory.
+
+---
+### ~2:22 PM
+---
+#### Prompt
+> Don't use Skill(superpowers:writing-plans). I'll tell you when/how to implement.
+#### Tool Calls
+> None
+#### Response
+> Acknowledged — no skills, no subagents. Will wait for user direction on implementation.
+
+---
+### 2:27 PM
+---
+#### Prompt
+> Did you add the "I'm building" prompt to prompt-log.md (because I don't see it)? Be sure to add EVERY prompt and/or tool call and/or response even if I pause/stop you. Add this to CLAUDE.md if you need to.
+#### Tool Calls
+> `Bash(date)`, `Read(CLAUDE.md)`, `Read(prompt-log.md)`, `Edit(CLAUDE.md)`, `Edit(prompt-log.md)`
+#### Response
+> Added missing entries (SQLite architecture question, I'm building prompt, stop skill prompt) to prompt-log.md. Updated CLAUDE.md prompt log section to emphasize: log every prompt including interrupted/stopped ones, no exceptions.

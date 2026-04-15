@@ -1,6 +1,18 @@
 ## Commit Style
 
-Use conventional commit messages. subject under 72 chars, imperative mood (write like a command: "add feature" not "added feature"). body with soft wrapping. types: build, ci, docs, feat, fix, perf, refactor, style, test. commit after each logical unit of work not just at the end of a feature. always commit `prompt-log.md` alongside code changes.
+Use conventional commit messages. subject under 72 chars, imperative mood (write like a command: "add feature" not "added feature"). body with soft wrapping — each paragraph is one continuous line with no internal newlines; the viewer handles wrapping at display time. types: build, ci, docs, feat, fix, perf, refactor, style, test. commit after each logical unit of work not just at the end of a feature. always commit `prompt-log.md` alongside code changes.
+
+## Testing
+
+Write tests FIRST. No production code without a failing test.
+
+Red-green-refactor (failing test, passing test with minimal code, then refactor).
+
+One behavior per test.
+
+All tests should call the live Open Library API, not mock it.
+
+Test error scenarios should also hit the live API. Use a very short timeout (0.001s) to trigger real timeouts, request non-existent works for real 404s. Be respectful of OL's rate limits in tests (3 req/s with User-Agent).
 
 ## Prompt Log
 

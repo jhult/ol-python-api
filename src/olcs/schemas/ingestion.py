@@ -34,7 +34,9 @@ class IngestionLogRead(BaseModel):
     query_type: str | None
     query_value: str | None
     books_fetched: int
-    books_succeeded: int
+    books_added: int
+    books_updated: int
+    books_unchanged: int
     books_failed: int
     error_messages: list[str] | None
     created_at: datetime

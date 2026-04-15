@@ -137,3 +137,61 @@
 > `Bash(date)`, `Read(CLAUDE.md)`, `Read(prompt-log.md)`, `Edit(CLAUDE.md)`, `Edit(prompt-log.md)`
 #### Response
 > Added missing entries (SQLite architecture question, I'm building prompt, stop skill prompt) to prompt-log.md. Updated CLAUDE.md prompt log section to emphasize: log every prompt including interrupted/stopped ones, no exceptions.
+
+---
+### 2:33 PM
+---
+#### Prompt
+> In addition to my above decisions,
+>
+> - uv for package management, requirements.txt fallback in README
+> - justfile for task runner with recipes for setup, run, test, lint, and migrate.
+> - setup alembic config
+> - ruff for lint/format
+> - HMAC-SHA256 for email (deterministic, enables dedup), SHA-256 for name (one-way), email masking for display; the HMAC secret key should come from an env var (HMAC_SECRET_KEY) with sensible default for dev
+#### Tool Calls
+> `Read(memory/project_architecture.md)`, `Edit(memory/project_architecture.md)`, `Bash(date)`, `Read(prompt-log.md)`, `Edit(prompt-log.md)`
+#### Response
+> Updated project architecture memory with additional decisions: uv, justfile, alembic, ruff, HMAC-SHA256 email hashing with env var config.
+
+---
+### 2:34 PM
+---
+#### Prompt
+> wait, one more: the tenant model should have `created_at` and `updated_at` timestamps. same for books and submissions. all the models really, anything that has a lifecycle
+#### Tool Calls
+> `Read(memory/project_architecture.md)`, `Edit(memory/project_architecture.md)`, `Bash(date)`, `Edit(prompt-log.md)`
+#### Response
+> Added decision: all models with a lifecycle get `created_at` and `updated_at` timestamps.
+
+---
+### ~2:40 PM
+---
+#### Prompt
+> build the project skeleton with config, models, schemas, and security module. write test fixtures. don't build the endpoints yet, we'll do those next.
+>
+> Also (mid-work): add a justfile recipe for creating tenants from the CLI. like `just create-tenant "Springfield Library" springfield` that calls a small script (makes it easier to demo)
+>
+> Also (mid-work): once the models are set up, generate the initial alembic migration and run it. make sure the db gets created properly
+#### Tool Calls
+> `TaskCreate` (8 tasks), `Bash(mkdir, uv sync, uv run python -c, just create-tenant)`, `Write(pyproject.toml, justfile, alembic.ini, config.py, db.py, hashing.py, models/*, schemas/*, main.py, conftest.py, env.py, script.py.mako, create_tenant.py)`, `Read(various)`, `Edit(db.py, test_models.py, script.py.mako, CLAUDE.md, prompt-log.md)`, `uv run pytest`, `uv run alembic revision --autogenerate`, `uv run alembic upgrade head`
+#### Response
+> Built the full project skeleton: pyproject.toml with uv deps, justfile with setup/run/test/lint/migrate/create-tenant recipes, alembic async config, config module with pydantic-settings, db module with SQLAlchemy async engine + BaseModel/TenantModel mixins, security module (hash_email, hash_name, mask_email), 8 model files (Tenant, Book, BookVersion, Author, BookAuthor, Subject, BookSubject, Submission), 5 schema files, conftest.py with shared async fixtures, minimal FastAPI app with health endpoint, initial alembic migration generated and run (9 tables created), create-tenant CLI script. All 34 tests passing. Committed in 8 logical units.
+
+---
+### 2:55 PM
+---
+#### Prompt
+> Be sure to commit work in relevant small chunks
+>
+> Also (earlier): add this to the CLAUDE.md too:
+>
+> ```
+> ## Migrations
+>
+> Any time models change (new table, new column, new constraint), generate an Alembic migration and run it. Don't let schema drift from the database.
+> ```
+#### Tool Calls
+> `Edit(CLAUDE.md)`, `Bash(date)`, `Edit(prompt-log.md)`
+#### Response
+> Added Migrations section to CLAUDE.md. Committed work in 8 separate logical chunks throughout the skeleton build.

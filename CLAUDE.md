@@ -14,6 +14,10 @@ All tests should call the live Open Library API, not mock it.
 
 Test error scenarios should also hit the live API. Use a very short timeout (0.001s) to trigger real timeouts, request non-existent works for real 404s. Be respectful of OL's rate limits in tests (3 req/s with User-Agent).
 
+## Migrations
+
+Any time models change (new table, new column, new constraint), generate an Alembic migration and run it. Don't let schema drift from the database.
+
 ## Prompt Log
 
 Log EVERY single prompt, tool call, and AI response to `prompt-log.md` in the repo root — including prompts that are interrupted, stopped, or don't produce code changes. No exceptions. Format:

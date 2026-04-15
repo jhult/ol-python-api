@@ -110,19 +110,25 @@ class TestSubjectSchemas:
 
 class TestSubmissionSchemas:
     def test_submission_create_accepts_plain_email(self):
-        data = SubmissionCreate(email="user@example.com", name="Jane Doe")
+        data = SubmissionCreate(
+            email="user@example.com",
+            name="Jane Doe",
+            books=[{"open_library_key": "/works/OL18295W"}],
+        )
         assert data.email == "user@example.com"
+        assert len(data.books) == 1
 
-    def test_submission_read_has_hashed_fields(self):
+    def test_submission_read_has_masked_email(self):
         class FakeSubmission:
             id = "sub-1"
             tenant_id = "tenant-1"
-            email_hmac = "hmac_hash_value"
+            email_masked = "u***@example.com"
             name_hash = "sha256_hash_value"
             status = "pending"
+            books = []
             created_at = datetime.now(UTC)
             updated_at = datetime.now(UTC)
 
         result = SubmissionRead.model_validate(FakeSubmission())
         assert result.status == "pending"
-        assert result.email_hmac == "hmac_hash_value"
+        assert result.email_masked == "u***@example.com"

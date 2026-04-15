@@ -135,6 +135,7 @@ class TestSubmissionModel:
         sub = Submission(
             email_hmac="abc123hash",
             name_hash="def456hash",
+            email_masked="u***@example.com",
             status="pending",
             tenant_id=tenant.id,
         )
@@ -145,4 +146,5 @@ class TestSubmissionModel:
         assert sub.status == "pending"
         assert sub.email_hmac == "abc123hash"
         assert sub.name_hash == "def456hash"
+        assert sub.email_masked == "u***@example.com"
         assert sub.tenant_id == tenant.id

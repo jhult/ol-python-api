@@ -3,9 +3,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from olcs.dependencies import PaginationParams, check_rate_limit, get_db, verify_tenant
+from olcs.ingestion import IngestionService
+from olcs.state import get_ol_client
 from olcs.models import IngestionJob, IngestionLog, Tenant
 from olcs.schemas import IngestionJobCreate, IngestionJobRead, IngestionLogRead
-from olcs.tasks import enqueue_ingestion  # noqa: E402
+from olcs.tasks import enqueue_ingestion
+
 router = APIRouter(prefix="/tenants/{tenant_id}/ingestion", tags=["ingestion"])
 
 
@@ -58,7 +61,6 @@ async def get_job(
     )
     job = result.scalar_one_or_none()
     if not job:
-        from fastapi import HTTPException, status
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
     return job
 

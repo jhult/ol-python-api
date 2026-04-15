@@ -1,0 +1,76 @@
+import re
+from datetime import UTC, datetime
+
+from fastapi import Depends, HTTPException, Path, Query, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from olcs.config import settings
+from olcs.db import async_session
+from olcs.models import RateLimit, Tenant
+
+SLUG_PATTERN = re.compile(r"^[a-z0-9-]+$")
+
+
+async def get_db():
+    async with async_session() as session:
+        yield session
+
+
+async def verify_tenant(
+    tenant_id: str = Path(..., description="Tenant slug (lowercase alphanumeric with hyphens)"),
+    db: AsyncSession = Depends(get_db),
+) -> Tenant:
+    if not SLUG_PATTERN.match(tenant_id):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Tenant ID must be lowercase alphanumeric with hyphens",
+        )
+    result = await db.execute(select(Tenant).where(Tenant.slug == tenant_id))
+    tenant = result.scalar_one_or_none()
+    if not tenant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    return tenant
+
+
+async def check_rate_limit(
+    tenant: Tenant = Depends(verify_tenant),
+    db: AsyncSession = Depends(get_db),
+) -> Tenant:
+    result = await db.execute(select(RateLimit).where(RateLimit.tenant_id == tenant.id))
+    rate_limit = result.scalar_one_or_none()
+    now = datetime.now(UTC)
+    window_seconds = settings.rate_limit_window_seconds
+
+    if not rate_limit:
+        rate_limit = RateLimit(tenant_id=tenant.id, request_count=1, window_start=now)
+        db.add(rate_limit)
+        await db.commit()
+        await db.refresh(rate_limit)
+        return tenant
+
+    if (now - rate_limit.window_start).total_seconds() >= window_seconds:
+        rate_limit.request_count = 1
+        rate_limit.window_start = now
+    else:
+        rate_limit.request_count += 1
+
+    await db.commit()
+
+    if rate_limit.request_count > settings.rate_limit_requests:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded",
+        )
+
+    return tenant
+
+
+class PaginationParams:
+    def __init__(
+        self,
+        offset: int = Query(0, ge=0, description="Number of items to skip"),
+        limit: int = Query(20, ge=1, le=100, description="Number of items to return"),
+    ):
+        self.offset = offset
+        self.limit = limit

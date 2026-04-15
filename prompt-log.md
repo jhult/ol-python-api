@@ -195,3 +195,31 @@
 > `Edit(CLAUDE.md)`, `Bash(date)`, `Edit(prompt-log.md)`
 #### Response
 > Added Migrations section to CLAUDE.md. Committed work in 8 separate logical chunks throughout the skeleton build.
+
+---
+### ~3:00 PM
+---
+#### Prompt
+> Ok, now build all the API endpoints: [detailed spec for Tenant, Books, Ingestion, Submissions, Rate limits, Health endpoints]
+>
+> Additional requirements (sent during work):
+> - Pagination defaults: offset=0, limit=20, max limit=100
+> - Error responses: consistent {"detail": "message"} shape
+> - Tenant slug unique → 409 on duplicate
+> - Ingestion logs: query_type, query_value, books_fetched/succeeded/failed, timestamp, error_messages. Paginated.
+> - Search requires min 2 chars in q, else 422
+> - CORS middleware allow all origins for dev
+#### Tool Calls
+> `TaskCreate` (7 tasks), `Write` (models, schemas, routers, dependencies, huey_config, tasks, open_library), `Edit` (various), `uv run pytest`, `uv run alembic revision --autogenerate`, `uv run alembic upgrade head`
+#### Response
+> Built all API endpoints: tenant CRUD (201 create, 409 duplicate, 422 invalid slug, 404 missing), books (list with pagination/filters, search min 2 chars, detail with versions, version diff), ingestion (202 start job, list/get jobs, list logs), submissions (create with PII hashing, list with masked email), rate limits (per-tenant usage), health/root. Added CORS middleware, huey config, Open Library client. Fixed timezone mismatch in rate limiting, slug validation. 53 tests passing. Committed in 7 logical chunks.
+
+---
+### 3:24 PM
+---
+#### Prompt
+> (prompt-log update)
+#### Tool Calls
+> `Bash(date)`, `Read(prompt-log.md)`, `Edit(prompt-log.md)`
+#### Response
+> Updating prompt log with all recent interactions.

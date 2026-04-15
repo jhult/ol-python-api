@@ -1,15 +1,24 @@
-from datetime import UTC, datetime, timedelta
+from contextlib import suppress
+from datetime import UTC, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from olcs.config import settings
-from olcs.dependencies import PaginationParams, check_ingestion_rate_limit, get_db, verify_tenant
-from olcs.ingestion import IngestionService
+from olcs.dependencies import (
+    PaginationParams,
+    check_ingestion_rate_limit,
+    get_db,
+    verify_tenant,
+)
 from olcs.models import IngestionJob, IngestionLog, Tenant
-from olcs.schemas import IngestionJobCreate, IngestionJobRead, IngestionLogRead, ResyncStatusRead
-from olcs.state import get_ol_client
+from olcs.schemas import (
+    IngestionJobCreate,
+    IngestionJobRead,
+    IngestionLogRead,
+    ResyncStatusRead,
+)
 from olcs.tasks import enqueue_ingestion
 
 router = APIRouter(prefix="/tenants/{tenant_id}/ingestion", tags=["ingestion"])
@@ -30,10 +39,10 @@ async def start_ingestion(
     db.add(job)
     await db.commit()
     await db.refresh(job)
-    try:
-        enqueue_ingestion.send(str(job.id), tenant.id, body.query, body.open_library_keys)
-    except Exception:
-        pass  # Huey consumer may not be running in tests
+    with suppress(Exception):
+        enqueue_ingestion.send(
+            str(job.id), tenant.id, body.query, body.open_library_keys
+        )
     return job
 
 
@@ -60,11 +69,15 @@ async def get_job(
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(IngestionJob).where(IngestionJob.id == job_id, IngestionJob.tenant_id == tenant.id)
+        select(IngestionJob).where(
+            IngestionJob.id == job_id, IngestionJob.tenant_id == tenant.id
+        )
     )
     job = result.scalar_one_or_none()
     if not job:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Job not found"
+        )
     return job
 
 

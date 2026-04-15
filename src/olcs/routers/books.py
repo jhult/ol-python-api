@@ -2,8 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from olcs.dependencies import PaginationParams, check_rate_limit, get_db, verify_tenant
-from olcs.models import Author, Book, BookAuthor, BookSubject, BookVersion, Subject, Tenant
+from olcs.dependencies import PaginationParams, check_rate_limit, get_db
+from olcs.models import (
+    Author,
+    Book,
+    BookAuthor,
+    BookSubject,
+    BookVersion,
+    Subject,
+    Tenant,
+)
 from olcs.schemas import (
     AuthorBriefRead,
     BookDetailRead,
@@ -30,25 +38,41 @@ async def list_books(
     query = select(Book).where(Book.tenant_id == tenant.id)
 
     if author:
-        query = query.join(BookAuthor, BookAuthor.book_id == Book.id).join(
-            Author, BookAuthor.author_id == Author.id
-        ).where(Author.name.ilike(f"%{author}%"))
+        query = (
+            query.join(BookAuthor, BookAuthor.book_id == Book.id)
+            .join(Author, BookAuthor.author_id == Author.id)
+            .where(Author.name.ilike(f"%{author}%"))
+        )
 
     if subject:
-        query = query.join(BookSubject, BookSubject.book_id == Book.id).join(
-            Subject, BookSubject.subject_id == Subject.id
-        ).where(Subject.name.ilike(f"%{subject}%"))
+        query = (
+            query.join(BookSubject, BookSubject.book_id == Book.id)
+            .join(Subject, BookSubject.subject_id == Subject.id)
+            .where(Subject.name.ilike(f"%{subject}%"))
+        )
 
     if year_from or year_to:
         version_subquery = select(BookVersion.book_id).where()
         if year_from:
-            version_subquery = version_subquery.where(BookVersion.publish_year >= year_from)
+            version_subquery = version_subquery.where(
+                BookVersion.publish_year >= year_from
+            )
         if year_to:
-            version_subquery = version_subquery.where(BookVersion.publish_year <= year_to)
-        query = query.where(Book.id.in_(select(BookVersion.book_id).where(
-            (BookVersion.publish_year >= (year_from or 0)) if year_from else True,
-            (BookVersion.publish_year <= (year_to or 9999)) if year_to else True,
-        )))
+            version_subquery = version_subquery.where(
+                BookVersion.publish_year <= year_to
+            )
+        query = query.where(
+            Book.id.in_(
+                select(BookVersion.book_id).where(
+                    (BookVersion.publish_year >= (year_from or 0))
+                    if year_from
+                    else True,
+                    (BookVersion.publish_year <= (year_to or 9999))
+                    if year_to
+                    else True,
+                )
+            )
+        )
 
     total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar() or 0
@@ -112,7 +136,9 @@ async def get_book(
     )
     book = result.scalar_one_or_none()
     if not book:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Book not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Book not found"
+        )
 
     versions_result = await db.execute(
         select(BookVersion)
@@ -141,14 +167,19 @@ async def get_book(
         title=book.title,
         ol_work_id=book.ol_work_id,
         versions=[BookVersionRead.model_validate(v) for v in versions],
-        authors=[AuthorBriefRead(id=a.id, name=a.name, ol_author_id=a.ol_author_id) for a in authors],
+        authors=[
+            AuthorBriefRead(id=a.id, name=a.name, ol_author_id=a.ol_author_id)
+            for a in authors
+        ],
         subjects=[SubjectBriefRead(id=s.id, name=s.name) for s in subjects],
         created_at=book.created_at,
         updated_at=book.updated_at,
     )
 
 
-@router.get("/{book_id}/versions/{v1_id}/diff/{v2_id}", response_model=VersionDiffResponse)
+@router.get(
+    "/{book_id}/versions/{v1_id}/diff/{v2_id}", response_model=VersionDiffResponse
+)
 async def diff_versions(
     book_id: str,
     v1_id: str,
@@ -165,7 +196,9 @@ async def diff_versions(
     )
     v1 = v1_result.scalar_one_or_none()
     if not v1:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Version not found"
+        )
 
     v2_result = await db.execute(
         select(BookVersion).where(
@@ -176,11 +209,19 @@ async def diff_versions(
     )
     v2 = v2_result.scalar_one_or_none()
     if not v2:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Version not found"
+        )
 
     diff_fields = [
-        "title", "subtitle", "description", "publisher",
-        "publish_year", "isbn_10", "isbn_13", "cover_url",
+        "title",
+        "subtitle",
+        "description",
+        "publisher",
+        "publish_year",
+        "isbn_10",
+        "isbn_13",
+        "cover_url",
     ]
     diffs = []
     for field in diff_fields:

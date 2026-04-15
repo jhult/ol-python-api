@@ -11,15 +11,20 @@ from olcs.schemas.book import (
     VersionDiffRead,
     VersionDiffResponse,
 )
-from olcs.schemas.ingestion import IngestionJobCreate, IngestionJobRead, IngestionLogRead, ResyncStatusRead
+from olcs.schemas.ingestion import (
+    IngestionJobCreate,
+    IngestionJobRead,
+    IngestionLogRead,
+    ResyncStatusRead,
+)
 from olcs.schemas.rate_limit import RateLimitRead
+from olcs.schemas.subject import SubjectCreate, SubjectRead
 from olcs.schemas.submission import (
     BookIdentifier,
     SubmissionBookRead,
     SubmissionCreate,
     SubmissionRead,
 )
-from olcs.schemas.subject import SubjectCreate, SubjectRead
 from olcs.schemas.tenant import TenantCreate, TenantRead
 
 __all__ = [

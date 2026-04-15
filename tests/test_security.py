@@ -1,8 +1,6 @@
 import hashlib
 import hmac
 
-import pytest
-
 from olcs.config import settings
 from olcs.security.hashing import hash_email, hash_name, mask_email
 
@@ -30,7 +28,7 @@ class TestHashEmail:
 class TestHashName:
     def test_produces_sha256_hex(self):
         result = hash_name("Jane Doe")
-        expected = hashlib.sha256("Jane Doe".encode()).hexdigest()
+        expected = hashlib.sha256(b"Jane Doe").hexdigest()
         assert result == expected
 
     def test_is_one_way_not_hmac(self):

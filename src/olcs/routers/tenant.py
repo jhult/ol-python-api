@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from olcs.dependencies import PaginationParams, SLUG_PATTERN, get_db
+from olcs.dependencies import SLUG_PATTERN, PaginationParams, get_db
 from olcs.models import Tenant
 from olcs.schemas import TenantCreate, TenantRead
 
@@ -48,5 +48,7 @@ async def get_tenant(
     result = await db.execute(select(Tenant).where(Tenant.slug == tenant_id))
     tenant = result.scalar_one_or_none()
     if not tenant:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found"
+        )
     return tenant

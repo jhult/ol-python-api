@@ -21,7 +21,9 @@ async def engine():
 
 @pytest_asyncio.fixture
 async def db(engine):
-    async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    async_session = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
     async with async_session() as session:
         yield session
 
@@ -34,7 +36,9 @@ async def client(engine):
     from olcs.dependencies import get_db
 
     async def override_get_db():
-        async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async_session = async_sessionmaker(
+            engine, class_=AsyncSession, expire_on_commit=False
+        )
         async with async_session() as session:
             yield session
 
@@ -75,7 +79,9 @@ class TestHealth:
 class TestTenantAPI:
     @pytest.mark.asyncio
     async def test_create_tenant(self, client):
-        response = await client.post("/tenants/", json={"name": "Test Library", "slug": "test-lib"})
+        response = await client.post(
+            "/tenants/", json={"name": "Test Library", "slug": "test-lib"}
+        )
         assert response.status_code == 201
         data = response.json()
         assert data["name"] == "Test Library"
@@ -469,7 +475,7 @@ class TestRateLimits:
 
     @pytest.mark.asyncio
     async def test_ingestion_rate_limit_returns_429(self, client, tenant):
-        """When settings.testing=False, the 11th ingestion request in an hour returns 429."""
+        """11th ingestion request in an hour returns 429 when testing=False."""
         from unittest.mock import patch
 
         from olcs.config import settings

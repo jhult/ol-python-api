@@ -1,5 +1,5 @@
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Path, Query, Response, status
 from sqlalchemy import select
@@ -18,7 +18,9 @@ async def get_db():
 
 
 async def verify_tenant(
-    tenant_id: str = Path(..., description="Tenant slug (lowercase alphanumeric with hyphens)"),
+    tenant_id: str = Path(
+        ..., description="Tenant slug (lowercase alphanumeric with hyphens)"
+    ),
     db: AsyncSession = Depends(get_db),
 ) -> Tenant:
     if not SLUG_PATTERN.match(tenant_id):
@@ -29,7 +31,9 @@ async def verify_tenant(
     result = await db.execute(select(Tenant).where(Tenant.slug == tenant_id))
     tenant = result.scalar_one_or_none()
     if not tenant:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found"
+        )
     return tenant
 
 

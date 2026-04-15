@@ -1,10 +1,10 @@
 import hashlib
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from olcs.dependencies import PaginationParams, check_rate_limit, get_db, verify_tenant
+from olcs.dependencies import PaginationParams, check_rate_limit, get_db
 from olcs.models import Book, Submission, SubmissionBook, Tenant
 from olcs.schemas import SubmissionBookRead, SubmissionCreate, SubmissionRead
 from olcs.security.hashing import hash_email, hash_name, mask_email
@@ -47,9 +47,7 @@ async def create_submission(
             )
         )
         existing_books = sb_result.scalars().all()
-        existing_parts = sorted(
-            sb.identifier_value for sb in existing_books
-        )
+        existing_parts = sorted(sb.identifier_value for sb in existing_books)
         existing_hash = hashlib.sha256(",".join(existing_parts).encode()).hexdigest()
         if existing_hash == books_hash:
             # Return existing submission with resolved info
@@ -144,9 +142,7 @@ async def create_submission(
                         # Extract work ID from edition
                         works = edition.get("works", [])
                         if works:
-                            ol_work_id = works[0].get("key", "").replace(
-                                "/works/", ""
-                            )
+                            ol_work_id = works[0].get("key", "").replace("/works/", "")
                         else:
                             ol_work_id = None
 

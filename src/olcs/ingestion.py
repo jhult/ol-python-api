@@ -1,7 +1,6 @@
 """Ingestion service: fetch from Open Library, upsert books, create logs."""
 
 import logging
-from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,10 +11,8 @@ from olcs.models import (
     BookAuthor,
     BookSubject,
     BookVersion,
-    IngestionJob,
     IngestionLog,
     Subject,
-    Tenant,
 )
 from olcs.open_library import OpenLibraryClient
 
@@ -40,9 +37,7 @@ class IngestionService:
         books_unchanged = 0
 
         try:
-            search_result = await self.client.search(
-                f"author:{author_name}", limit=20
-            )
+            search_result = await self.client.search(f"author:{author_name}", limit=20)
             docs = search_result.get("docs", [])
             books_fetched = len(docs)
 
@@ -92,9 +87,7 @@ class IngestionService:
         books_unchanged = 0
 
         try:
-            search_result = await self.client.search(
-                f"subject:{subject}", limit=20
-            )
+            search_result = await self.client.search(f"subject:{subject}", limit=20)
             docs = search_result.get("docs", [])
             books_fetched = len(docs)
 
@@ -132,9 +125,7 @@ class IngestionService:
         await self.db.refresh(log)
         return log
 
-    async def _upsert_work(
-        self, doc: dict, tenant_id: str, errors: list[str]
-    ) -> str:
+    async def _upsert_work(self, doc: dict, tenant_id: str, errors: list[str]) -> str:
         """Upsert a single work from a search result doc.
 
         Returns "added", "updated", or "unchanged".
@@ -226,7 +217,9 @@ class IngestionService:
                 )
                 self.db.add(new_version)
                 # Update subjects
-                await self._sync_subjects(existing_book.id, tenant_id, normalized_subjects)
+                await self._sync_subjects(
+                    existing_book.id, tenant_id, normalized_subjects
+                )
                 # Update authors
                 author_names = doc.get("author_name", [])
                 author_keys = doc.get("author_key", [])
@@ -267,14 +260,23 @@ class IngestionService:
             # Add authors
             author_names = doc.get("author_name", [])
             author_keys = doc.get("author_key", [])
-            await self._sync_authors(book.id, tenant_id, author_names, author_keys, errors)
+            await self._sync_authors(
+                book.id, tenant_id, author_names, author_keys, errors
+            )
 
             await self.db.commit()
             return "added"
 
     def _version_changed(self, version: BookVersion, data: dict) -> bool:
         """Check if any tracked fields changed between a version and new data."""
-        for field in ["title", "publisher", "publish_year", "isbn_10", "isbn_13", "cover_url"]:
+        for field in [
+            "title",
+            "publisher",
+            "publish_year",
+            "isbn_10",
+            "isbn_13",
+            "cover_url",
+        ]:
             old_val = getattr(version, field, None)
             new_val = data.get(field)
             if old_val != new_val:

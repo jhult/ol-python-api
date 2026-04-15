@@ -4,8 +4,6 @@ All tests hit the live Open Library API. Be respectful of rate limits
 (3 req/s with User-Agent header).
 """
 
-import asyncio
-
 import pytest
 
 from olcs.open_library import OpenLibraryClient
@@ -35,9 +33,7 @@ class TestSearch:
     @pytest.mark.asyncio
     async def test_search_empty_results(self, client):
         async with client:
-            result = await client.search(
-                "xyzzynonexistentbook12345", limit=3
-            )
+            result = await client.search("xyzzynonexistentbook12345", limit=3)
         assert result["numFound"] == 0
         assert result["docs"] == []
 
@@ -123,7 +119,7 @@ class TestTimeout:
     @pytest.mark.asyncio
     async def test_timeout_raises_error(self, fast_client):
         fast_client._timeout = 0.001
-        with pytest.raises(Exception):
+        with pytest.raises(Exception):  # noqa: B017
             async with fast_client:
                 await fast_client.search("Harry Potter", limit=1)
 

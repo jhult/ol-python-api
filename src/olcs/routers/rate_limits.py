@@ -33,7 +33,9 @@ async def get_rate_limits(
         api_window_start = api_limit.window_start
         if api_window_start.tzinfo is None:
             api_window_start = api_window_start.replace(tzinfo=UTC)
-        api_ends = api_window_start + timedelta(seconds=settings.api_rate_limit_window_seconds)
+        api_ends = api_window_start + timedelta(
+            seconds=settings.api_rate_limit_window_seconds
+        )
     else:
         api_count = 0
         api_window_start = now

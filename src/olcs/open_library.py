@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-from datetime import UTC, datetime
 
 import httpx
 
@@ -57,13 +56,15 @@ class OpenLibraryClient:
 
             try:
                 response = await self._client.get(url, params=params)
-            except httpx.TimeoutException:
+            except httpx.TimeoutException as exc:
                 if attempt < self._max_retries - 1:
                     wait = 2**attempt
                     logger.warning("Timeout requesting %s, retrying in %ds", url, wait)
                     await asyncio.sleep(wait)
                     continue
-                raise OpenLibraryError(f"Timeout requesting {url} after {self._max_retries} attempts")
+                raise OpenLibraryError(
+                    f"Timeout requesting {url} after {self._max_retries} attempts"
+                ) from exc
 
             if response.status_code == 404:
                 return None
@@ -80,7 +81,8 @@ class OpenLibraryClient:
                     await asyncio.sleep(wait)
                     continue
                 raise OpenLibraryError(
-                    f"Server error {response.status_code} for {url} after {self._max_retries} attempts"
+                    f"Server error {response.status_code} for {url} "
+                    f"after {self._max_retries} attempts"
                 )
 
             response.raise_for_status()
@@ -123,7 +125,7 @@ class OpenLibraryClient:
         return await self._request(f"{OPEN_LIBRARY_BASE}/works/{work_id}.json")
 
     async def get_author(self, author_id: str) -> dict | None:
-        """Fetch an author by their OL ID (e.g., 'OL23919A'). Returns None if not found."""
+        """Fetch an author by OL ID. Returns None if not found."""
         return await self._request(f"{OPEN_LIBRARY_BASE}/authors/{author_id}.json")
 
     async def get_edition_by_isbn(self, isbn: str) -> dict | None:
@@ -146,7 +148,9 @@ class OpenLibraryClient:
         return f"https://covers.openlibrary.org/b/id/{cover_id}-{size}.jpg"
 
     @staticmethod
-    def normalize_subjects(subjects: list[str] | None, max_count: int = 20) -> list[str]:
+    def normalize_subjects(
+        subjects: list[str] | None, max_count: int = 20
+    ) -> list[str]:
         """Normalize and deduplicate subjects, capped at max_count.
 
         - Lowercases for deduplication

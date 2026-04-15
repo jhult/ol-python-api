@@ -19,4 +19,6 @@ class BookAuthor(TenantModel):
     __tablename__ = "book_authors"
 
     book_id: Mapped[str] = mapped_column(String(36), ForeignKey("books.id"), index=True)
-    author_id: Mapped[str] = mapped_column(String(36), ForeignKey("authors.id"), index=True)
+    author_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("authors.id"), index=True
+    )

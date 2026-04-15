@@ -4,15 +4,13 @@ import pytest
 
 from olcs.schemas import (
     AuthorCreate,
-    AuthorRead,
     BookCreate,
     BookRead,
     BookVersionCreate,
     BookVersionRead,
+    SubjectCreate,
     SubmissionCreate,
     SubmissionRead,
-    SubjectCreate,
-    SubjectRead,
     TenantCreate,
     TenantRead,
 )
@@ -25,7 +23,7 @@ class TestTenantSchemas:
         assert data.slug == "springfield"
 
     def test_tenant_create_max_length(self):
-        with pytest.raises(Exception):
+        with pytest.raises(Exception):  # noqa: B017
             TenantCreate(name="x" * 256, slug="test")
 
     def test_tenant_read_from_attributes(self):

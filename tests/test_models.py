@@ -1,6 +1,15 @@
 import pytest
 
-from olcs.models import Author, Book, BookAuthor, BookSubject, BookVersion, Submission, Subject, Tenant
+from olcs.models import (
+    Author,
+    Book,
+    BookAuthor,
+    BookSubject,
+    BookVersion,
+    Subject,
+    Submission,
+    Tenant,
+)
 
 
 @pytest.mark.asyncio
@@ -22,7 +31,7 @@ class TestTenantModel:
         db.add(t1)
         await db.commit()
         db.add(t2)
-        with pytest.raises(Exception):
+        with pytest.raises(Exception):  # noqa: B017
             await db.commit()
 
     async def test_tenant_has_no_tenant_id(self, db):
@@ -36,7 +45,9 @@ class TestBookModel:
         tenant = Tenant(name="Library", slug="lib")
         db.add(tenant)
         await db.commit()
-        book = Book(title="The Great Gatsby", ol_work_id="OL18295W", tenant_id=tenant.id)
+        book = Book(
+            title="The Great Gatsby", ol_work_id="OL18295W", tenant_id=tenant.id
+        )
         db.add(book)
         await db.commit()
         await db.refresh(book)
@@ -73,7 +84,9 @@ class TestAuthorModel:
         tenant = Tenant(name="Library", slug="lib3")
         db.add(tenant)
         await db.commit()
-        author = Author(name="George Orwell", ol_author_id="OL37001A", tenant_id=tenant.id)
+        author = Author(
+            name="George Orwell", ol_author_id="OL37001A", tenant_id=tenant.id
+        )
         db.add(author)
         await db.commit()
         await db.refresh(author)

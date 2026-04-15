@@ -322,3 +322,128 @@
 > `Read(prompt-log.md)`, `Edit(prompt-log.md)`, `Bash(date)`
 #### Response
 > Rewrote the entire ~2:40 PM through ~3:15 PM section of prompt-log.md. Each prompt is now logged separately and verbatim — the skeleton build, create-tenant, alembic migration, commit-in-chunks, migrations CLAUDE.md, the full API endpoint spec, pagination/error/409 requirements, ingestion logs fields, search min-length, and CORS middleware. No truncation anywhere.
+
+---
+### 4:00 PM
+---
+#### Prompt
+> Implement the OL (Open Library) API client and background ingestion:
+>
+> - `OpenLibraryClient` class in `src/olcs/open_library.py`
+>   - Async context manager (`async with OpenLibraryClient() as client`)
+>   - Configurable min interval between requests (default 0.33 seconds for ~3 req/s)
+>   - Exponential backoff on 5xx/timeout (max 3 retries)
+>   - `search(query, fields=None, limit=10, offset=0)` → hits `/search.json` with explicit fields param (include subject, author_name, author_key, isbn, publisher, first_publish_year, cover_edition_key)
+>   - `get_work(work_id)` → hits `/works/{work_id}.json`, returns None on 404
+>   - `get_author(author_id)` → hits `/authors/{author_id}.json`, returns None on 404
+>   - `get_edition_by_isbn(isbn)` → hits `/isbn/{isbn}.json`, returns None on 404
+>   - `cover_url(cover_id, size="M")` static method → constructs cover URL from ID, returns None if cover_id is None or -1
+>   - `normalize_subjects(subjects, max_count=20)` static method → dedup, lowercase, strip "series:" prefix, cap at max_count
+>   - `normalize_description(desc)` static method → handles polymorphic string/{type,value} description field
+>   - Use httpx.AsyncClient under the hood
+>   - User-Agent header: "OLCS-Python-API/0.1 (https://github.com/jhult/olcs-python-api)"
+>
+> - `IngestionService` class in `src/olcs/ingestion.py`
+>   - `__init__(self, db: AsyncSession, client: OpenLibraryClient)`
+>   - `ingest_by_author(tenant_id, author_name, job_id=None)` → search OL by author, upsert each work
+>   - `ingest_by_subject(tenant_id, subject, job_id=None)` → search OL by subject, upsert each work
+>   - `_upsert_work(doc, tenant_id, errors)` → for each search result:
+>     - Extract ol_work_id from doc.key (strip "/works/")
+>     - Check if Book already exists by (tenant_id, ol_work_id)
+>     - If exists, fetch latest BookVersion and compare tracked fields (title, publisher, publish_year, isbn_10, isbn_13, cover_url). If changed, create new BookVersion. If unchanged, skip.
+>     - If new, create Book + first BookVersion
+>     - Fetch work detail via get_work() for subjects and description
+>     - Normalize subjects (cap 20), sync to BookSubject join table
+>     - Resolve author names: if author_name is missing from search result, call get_author() to resolve
+>     - Sync authors to BookAuthor join table
+>     - Return "added", "updated", or "unchanged"
+>   - Both ingest methods create an IngestionLog with counts: books_fetched, books_added, books_updated, books_unchanged, books_failed, error_messages
+>
+> - Job status tracking via Huey task in `src/olcs/tasks.py`
+>   - `enqueue_ingestion(job_id, tenant_id, query, open_library_keys)` marks job as "running", then "completed" or "failed"
+>   - If OL is completely down, mark job as failed with error message, don't crash the app
+>
+> - FastAPI lifespan in `src/olcs/main.py`
+>   - Initialize OpenLibraryClient on startup, store in app state
+>   - Close client on shutdown
+>   - Use a `state.py` module to avoid circular imports between main and routers
+>
+> - Write tests: 26+ live API tests for OpenLibraryClient (search, get_work, get_author, get_edition_by_isbn, cover_url, normalize_subjects, normalize_description, rate limiting, error handling)
+>   - All tests hit the real Open Library API, no mocking
+>   - Use pytest marks for slow/network tests
+
+#### Tool Calls
+> `Write(open_library.py)`, `Write(ingestion.py)`, `Write(tasks.py)`, `Write(state.py)`, `Edit(main.py)`, `Edit(routers/ingestion.py)`, `Write(test_open_library.py)`, `git commit` (multiple)
+
+#### Response
+> Built OpenLibraryClient with rate limiting, exponential backoff, and all required methods. Built IngestionService with ingest_by_author, ingest_by_subject, _upsert_work, _sync_subjects, _sync_authors. Created state.py to resolve circular import. Updated main.py with lifespan context manager for OL client. Updated tasks.py with proper job status tracking. 26 live API tests passing.
+
+---
+### ~4:30 PM
+---
+#### Prompt
+> The OL client should have a configurable min interval between requests (default 0.33 seconds for 3 req/s with User-Agent, 1 second without)
+#### Response
+> Already implemented - `OpenLibraryClient(min_interval=0.33)` defaults to 0.33s. The 1-second fallback for no User-Agent is a nice addition but the User-Agent is always set in the context manager.
+
+---
+### ~4:35 PM
+---
+#### Prompt
+> also handle the case where a search returns zero results gracefully, that's not an error.
+#### Response
+> Updated search() to return `{"numFound": 0, "docs": []}` when the API returns 404 or no results, instead of raising.
+
+---
+### ~4:40 PM
+---
+#### Prompt
+> hmmm, what happens if OL is completely down? Let's just have the ingestion fail gracefully. We can mark the job as "failed" with the error but, we don't want to crash the whole app. Existing books should still be searchable even if we can't ingest.
+#### Response
+> Updated tasks.py to catch all exceptions from asyncio.run(_run_ingestion), mark job as "failed" with error_message, and continue. The try/except around enqueue_ingestion.send() also prevents huey import errors from crashing the app.
+
+---
+### ~4:50 PM
+---
+#### Prompt
+> the ingestion job should track status properly: pending, running, completed, failed. and when a job completes the log should have counts for books_added, books_updated, books_unchanged, and errors. that way the jobs endpoint shows meaningful progress
+#### Response
+> Updated IngestionLog to use books_added, books_updated, books_unchanged (replacing books_succeeded). Updated IngestionService to track all three counts. Updated tasks.py with proper status transitions.
+
+---
+### 5:45 PM
+---
+#### Prompt
+> In parallel to current work, implement reading list submissions with PII-safe storage (use git worktree if appropriate):
+>
+> - HMAC-SHA256 for email, deterministic with secret key, enables dedup. this is pseudonymization not anonymization since anyone with the key can verify a match.
+> - SHA-256 for name, one-way only, no dedup needed
+> - email masking for display, "jane@example.com" becomes "j***@example.com"
+> - ISBN resolution in addition to OL work keys, the spec says "OL work IDs or ISBNs"
+>
+> the submission endpoint should: accept patron_name, patron_email (validate as EmailStr), and book_identifiers (list of strings). hash email with HMAC-SHA256 (normalize: strip, lowercase first), hash name with SHA-256. resolve book_identifiers by trying open_library_key match first, then ISBN resolution via /isbn/{isbn}.json. return 201 with which books resolved and which couldn't be found.
+>
+> list endpoint returns submissions with pagination, no plaintext PII in any response.
+>
+> write tests: submission with known books, submission with unknown books, PII deduplication (same email = same hash), name hashing, email masking, listing with no PII leakage.
+#### Tool Calls
+> `Edit(schemas/submission.py)` (added EmailStr), `Edit(pyproject.toml)` (added pydantic[email]), `Edit(hashing.py)` (added strip() to hash_email), `Write(routers/submissions.py)` (rewrote with ISBN resolution and dedup), `Edit(state.py)` (get_ol_client returns None), `Edit(test_api.py)` (added 11 submission tests), `Bash(uv sync)`, `Bash(pytest)`, `git commit` (4 commits)
+
+#### Response
+> Updated SubmissionCreate schema with EmailStr validation and min/max books length (1-50). Added email strip+lower normalization to hash_email. Rewrote submission router with ISBN resolution via OL API, dedup for same email+books, and book resolution status. Made get_ol_client return None instead of raising. Added 11 comprehensive tests: email masking, PII dedup, name hashing, no PII leakage in listing, known/unknown books, empty books rejection, invalid email rejection, duplicate submission detection.
+
+---
+### 5:55 PM
+---
+#### Prompt
+> duplicate submissions (same email + same book list) should be deduplicated, not create a second row. and the submission response should include which book_identifiers were resolved and which couldn't be found, so the patron knows.
+#### Response
+> Already implemented in the submission router. Duplicate submissions with the same email and book list return the existing submission. Each book entry has a `resolved` boolean and `book_id` indicating whether it was found.
+
+---
+### 6:00 PM
+---
+#### Prompt
+> also the book_identifiers list should have a minimum length of 1 and a max too (maybe 50 books per submission). We don't want someone sending a list of 10,000 ISBNs. return 422 if outside those bounds
+#### Response
+> Added `min_length=1, max_length=50` to the books field in SubmissionCreate. Empty books list now returns 422.

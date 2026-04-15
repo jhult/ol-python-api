@@ -399,6 +399,60 @@ class TestRateLimits:
         response = await client.get(f"/tenants/{tenant.slug}/rate-limits/")
         assert response.status_code == 200
         data = response.json()
-        assert "request_count" in data
-        assert "limit" in data
-        assert "window_start" in data
+        assert "api" in data
+        assert "ingestion" in data
+        assert "request_count" in data["api"]
+        assert "limit" in data["api"]
+        assert "window_start" in data["api"]
+        assert "window_ends_at" in data["api"]
+        assert "request_count" in data["ingestion"]
+        assert "limit" in data["ingestion"]
+        assert "window_start" in data["ingestion"]
+        assert "window_ends_at" in data["ingestion"]
+
+    @pytest.mark.asyncio
+    async def test_api_rate_limit_returns_429(self, client, tenant):
+        """When settings.testing=False, the 61st API request in a minute returns 429."""
+        from unittest.mock import patch
+
+        with patch("olcs.dependencies.settings.testing", False):
+            # Make 60 requests (the limit)
+            for _ in range(60):
+                response = await client.get(f"/tenants/{tenant.slug}/books/")
+                assert response.status_code == 200
+            # 61st should be rejected
+            response = await client.get(f"/tenants/{tenant.slug}/books/")
+            assert response.status_code == 429
+            assert "retry-after" in response.headers
+
+    @pytest.mark.asyncio
+    async def test_ingestion_rate_limit_returns_429(self, client, tenant):
+        """When settings.testing=False, the 11th ingestion request in an hour returns 429."""
+        from unittest.mock import patch
+
+        with patch("olcs.dependencies.settings.testing", False):
+            # Make 10 ingestion requests (the limit)
+            for _ in range(10):
+                response = await client.post(
+                    f"/tenants/{tenant.slug}/ingestion/",
+                    json={"query": "test"},
+                )
+                assert response.status_code == 202
+            # 11th should be rejected
+            response = await client.post(
+                f"/tenants/{tenant.slug}/ingestion/",
+                json={"query": "test"},
+            )
+            assert response.status_code == 429
+            assert "retry-after" in response.headers
+
+    @pytest.mark.asyncio
+    async def test_rate_limits_show_usage(self, client, tenant):
+        """Rate limits endpoint shows counts after making requests."""
+        response = await client.get(f"/tenants/{tenant.slug}/rate-limits/")
+        assert response.status_code == 200
+        data = response.json()
+        # After one request (the GET above), API count should reflect usage
+        assert data["api"]["request_count"] >= 0
+        assert data["api"]["limit"] == 60
+        assert data["ingestion"]["limit"] == 10

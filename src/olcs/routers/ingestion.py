@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from olcs.dependencies import PaginationParams, check_rate_limit, get_db, verify_tenant
+from olcs.dependencies import PaginationParams, check_ingestion_rate_limit, get_db, verify_tenant
 from olcs.ingestion import IngestionService
 from olcs.state import get_ol_client
 from olcs.models import IngestionJob, IngestionLog, Tenant
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/tenants/{tenant_id}/ingestion", tags=["ingestion"])
 @router.post("/", response_model=IngestionJobRead, status_code=status.HTTP_202_ACCEPTED)
 async def start_ingestion(
     body: IngestionJobCreate,
-    tenant: Tenant = Depends(check_rate_limit),
+    tenant: Tenant = Depends(check_ingestion_rate_limit),
     db: AsyncSession = Depends(get_db),
 ):
     job = IngestionJob(
@@ -36,7 +36,7 @@ async def start_ingestion(
 
 @router.get("/jobs", response_model=list[IngestionJobRead])
 async def list_jobs(
-    tenant: Tenant = Depends(check_rate_limit),
+    tenant: Tenant = Depends(check_ingestion_rate_limit),
     pagination: PaginationParams = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
@@ -53,7 +53,7 @@ async def list_jobs(
 @router.get("/jobs/{job_id}", response_model=IngestionJobRead)
 async def get_job(
     job_id: str,
-    tenant: Tenant = Depends(check_rate_limit),
+    tenant: Tenant = Depends(check_ingestion_rate_limit),
     db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
@@ -67,7 +67,7 @@ async def get_job(
 
 @router.get("/logs", response_model=list[IngestionLogRead])
 async def list_logs(
-    tenant: Tenant = Depends(check_rate_limit),
+    tenant: Tenant = Depends(check_ingestion_rate_limit),
     pagination: PaginationParams = Depends(),
     db: AsyncSession = Depends(get_db),
 ):
